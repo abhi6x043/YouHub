@@ -1,42 +1,21 @@
-# Multi-stage build for YouHub (Vite + Flask + yt-dlp + ffmpeg)
+# YouHub — single-container build (Flask + yt-dlp + ffmpeg + static frontend)
 
-# --- Frontend build stage ---
-FROM node:18 AS frontend-build
-WORKDIR /app
-COPY package.json package-lock.json ./
-COPY tsconfig.json ./
-RUN npm install
-COPY ./src ./src
-COPY ./index.html ./
-RUN npm run build
-
-# --- Backend build stage ---
 FROM python:3.10-slim
 WORKDIR /app
 
-# Install ffmpeg and system dependencies
+# ffmpeg/ffprobe are required for merging and audio conversion
 RUN apt-get update && \
-    apt-get install -y ffmpeg && \
+    apt-get install -y --no-install-recommends ffmpeg && \
     rm -rf /var/lib/apt/lists/*
 
-# Copy backend code
+# Copy the backend (which also contains the static frontend)
 COPY server ./server
 
-# Copy built frontend to backend static folder
-COPY --from=frontend-build /app/dist ./server/static
-
 # Install Python dependencies
-RUN pip install --no-cache-dir flask flask-cors yt-dlp beautifulsoup4 requests
+RUN pip install --no-cache-dir flask yt-dlp
 
-# Expose backend port
 EXPOSE 5174
-
-# Set environment variables for Flask
-ENV FLASK_APP=app.py
-ENV FLASK_RUN_PORT=5174
-ENV FLASK_ENV=production
+ENV PORT=5174
 
 WORKDIR /app/server
-
-# Start Flask backend
 CMD ["python", "app.py"]
