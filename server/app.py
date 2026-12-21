@@ -18,6 +18,7 @@ import tempfile
 import threading
 import time
 import uuid
+import webbrowser
 from pathlib import Path
 
 import yt_dlp
@@ -385,4 +386,6 @@ check_ffmpeg()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5174))
+    if getattr(sys, "frozen", False):
+        threading.Timer(1.0, webbrowser.open, args=(f"http://localhost:{port}",)).start()
     app.run(host="0.0.0.0", port=port, threaded=True)
