@@ -13,6 +13,7 @@ JSON API on top of yt-dlp:
 import os
 import re
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -22,9 +23,20 @@ from pathlib import Path
 import yt_dlp
 from flask import Flask, jsonify, request, send_file, send_from_directory
 
-BASE_DIR = Path(__file__).resolve().parent
+
+def resource_dir():
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    return Path(__file__).resolve().parent
+
+
+BASE_DIR = resource_dir()
 STATIC_DIR = BASE_DIR / "static"
-SAVE_FILE = BASE_DIR / "entries.txt"
+SAVE_FILE = (
+    Path(sys.executable).resolve().parent / "entries.txt"
+    if getattr(sys, "frozen", False)
+    else BASE_DIR / "entries.txt"
+)
 
 JOB_TTL = 60 * 60  # keep finished files for one hour
 JOBS = {}
@@ -356,6 +368,11 @@ def serve_static(path):
 
 
 def check_ffmpeg():
+    if getattr(sys, "frozen", False):
+        for name in ("ffmpeg.exe", "ffprobe.exe", "ffmpeg", "ffprobe"):
+            if (BASE_DIR / name).is_file():
+                os.environ["PATH"] = f"{BASE_DIR}{os.pathsep}{os.environ.get('PATH', '')}"
+                break
     missing = [tool for tool in ("ffmpeg", "ffprobe") if not shutil.which(tool)]
     if missing:
         raise RuntimeError(
